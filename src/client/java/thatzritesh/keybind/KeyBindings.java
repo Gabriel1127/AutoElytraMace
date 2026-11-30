@@ -1,8 +1,8 @@
-package com.ritesh.keybind;
+package thatzritesh.keybind;
 
+import com.mojang.blaze3d.platform.InputConstants;
 import net.fabricmc.fabric.api.client.keymapping.v1.KeyMappingHelper;
 import net.minecraft.client.KeyMapping;
-import com.mojang.blaze3d.platform.InputConstants;
 import net.minecraft.resources.Identifier;
 
 public class KeyBindings {
@@ -19,6 +19,8 @@ public class KeyBindings {
     public static KeyMapping GEAR_UP;
     public static KeyMapping GEAR_UP_2;
     public static KeyMapping GEAR_UP_3;
+    public static KeyMapping SPEAR_REACH_SWAP_TOGGLE;
+    public static KeyMapping DOUBLE_POP_TOGGLE;
 
     private static final KeyMapping.Category CATEGORY = KeyMapping.Category.register(Identifier.fromNamespaceAndPath("bettermaceswap", "general"));
 
@@ -69,6 +71,14 @@ public class KeyBindings {
 
         GEAR_UP_3 = KeyMappingHelper.registerKeyMapping(new KeyMapping(
                 "key.bettermaceswap.gear_up_3",
+                InputConstants.Type.KEYBOARD, InputConstants.UNKNOWN.getValue(), CATEGORY));
+
+        SPEAR_REACH_SWAP_TOGGLE = KeyMappingHelper.registerKeyMapping(new KeyMapping(
+                "key.bettermaceswap.spear_reach_swap_toggle",
+                InputConstants.Type.KEYBOARD, InputConstants.UNKNOWN.getValue(), CATEGORY));
+
+        DOUBLE_POP_TOGGLE = KeyMappingHelper.registerKeyMapping(new KeyMapping(
+                "key.bettermaceswap.double_pop_toggle",
                 InputConstants.Type.KEYBOARD, InputConstants.UNKNOWN.getValue(), CATEGORY));
 
     }

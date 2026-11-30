@@ -1,15 +1,16 @@
-package com.ritesh.config;
+package thatzritesh.config;
 
 import me.shedaniel.autoconfig.AutoConfig;
 import me.shedaniel.autoconfig.ConfigData;
 import me.shedaniel.autoconfig.annotation.Config;
 import me.shedaniel.autoconfig.annotation.ConfigEntry.BoundedDiscrete;
 import me.shedaniel.autoconfig.annotation.ConfigEntry.Category;
+import me.shedaniel.autoconfig.annotation.ConfigEntry.ColorPicker;
+import me.shedaniel.autoconfig.annotation.ConfigEntry.Gui.EnumHandler.EnumDisplayOption;
 import me.shedaniel.autoconfig.annotation.ConfigEntry.Gui.EnumHandler;
 import me.shedaniel.autoconfig.annotation.ConfigEntry.Gui.Tooltip;
-import me.shedaniel.autoconfig.annotation.ConfigEntry.Gui.EnumHandler.EnumDisplayOption;
-import net.minecraft.network.chat.Component;
 import net.minecraft.ChatFormatting;
+import net.minecraft.network.chat.Component;
 
 @Config(name = "bettermaceswap")
 public class ModConfig implements ConfigData {
@@ -35,13 +36,6 @@ public class ModConfig implements ConfigData {
     @Tooltip
     @EnumHandler(option = EnumDisplayOption.BUTTON)
     public AttributeSwapMode attributeSwapMode = AttributeSwapMode.ALL;
-    @Category("Combat")
-    @Tooltip
-    public boolean lungeSwapEnabled = false;
-    @Category("Combat")
-    @Tooltip
-    @BoundedDiscrete(min = 0, max = 3)
-    public int lungeSwapDelay = 2;
 
     @Category("Targets")
     @Tooltip
@@ -65,15 +59,19 @@ public class ModConfig implements ConfigData {
     public StunSlamTriggerMode stunSlamTriggerMode = StunSlamTriggerMode.WEAPONS;
     @Category("Stun Slam")
     @Tooltip
-    public boolean stunSlamReturnSlot = true;
-    @Category("Stun Slam")
-    @Tooltip
-    @EnumHandler(option = EnumDisplayOption.BUTTON)
-    public StunSlamMode stunSlamMode = StunSlamMode.NORMAL;
+    public boolean stunSlamReturnSlot = false;
     @Category("Stun Slam")
     @Tooltip
     @BoundedDiscrete(min = 0, max = 3)
-    public int noMaceAxeHitDelay = 3;
+    public int noMaceAxeHitDelay = 1;
+    @Category("Stun Slam")
+    @Tooltip
+    @BoundedDiscrete(min = 1, max = 10)
+    public int noMaceReturnDelay = 4;
+    @Category("Stun Slam")
+    @Tooltip
+    @BoundedDiscrete(min = 0, max = 3)
+    public int stunSlamSpeed = 0;
 
     @Category("Pearl")
     @Tooltip
@@ -88,7 +86,7 @@ public class ModConfig implements ConfigData {
     public int pearlCatchAngle = 60;
     @Category("Pearl")
     @Tooltip
-    public boolean pearlCatchReturnAngle = true;
+    public boolean pearlCatchReturnAngle = false;
     @Category("Pearl")
     @Tooltip
     @BoundedDiscrete(min = -90, max = 90)
@@ -138,7 +136,7 @@ public class ModConfig implements ConfigData {
     public boolean autoJumpWindCharge = false;
     @Category("Wind Charge")
     @Tooltip
-    public boolean elytraBoostEnabled = false;
+    public boolean elytraBoostEnabled = true;
     @Category("Wind Charge")
     @Tooltip
     @BoundedDiscrete(min = -90, max = 50)
@@ -162,6 +160,49 @@ public class ModConfig implements ConfigData {
     @Category("Misc")
     @Tooltip
     public boolean airPotsEnabled = false;
+    @Category("Misc")
+    @Tooltip
+    public boolean highlightPearlEnabled = false;
+    @Category("Misc")
+    @Tooltip
+    public boolean highlightLandingEnabled = false;
+    // Highlight colours (RGB, picked in the ModMenu config screen)
+    @Category("Misc")
+    @Tooltip
+    @ColorPicker
+    public int highlightPearlColor = 0xFF4DCC;
+    @Category("Misc")
+    @Tooltip
+    @ColorPicker
+    public int highlightLandingColor = 0xFF991A;
+
+    // --- Spear Combo (Reach Swap + Double Pop). Reach window is hardcoded in SpearCombo. ---
+    @Category("Spear Combo")
+    @Tooltip
+    public boolean lungeSwapEnabled = false;
+    @Category("Spear Combo")
+    @Tooltip
+    @BoundedDiscrete(min = 0, max = 3)
+    public int lungeSwapDelay = 1;
+    @Category("Spear Combo")
+    @Tooltip
+    public boolean spearReachSwapEnabled = true;
+    @Category("Spear Combo")
+    @Tooltip
+    @BoundedDiscrete(min = 0, max = 2)
+    public int spearReachSwapDelay = 0;
+    @Category("Spear Combo")
+    @Tooltip
+    public boolean doublePopEnabled = true;
+    @Category("Spear Combo")
+    @Tooltip
+    public boolean spearAutoEngage = true;
+
+    // Older saves can hold a higher delay than the slider now allows.
+    @Override
+    public void validatePostLoad() {
+        spearReachSwapDelay = Math.max(0, Math.min(spearReachSwapDelay, 2));
+    }
 
     public static ModConfig get() {
         return AutoConfig.getConfigHolder(ModConfig.class).getConfig();
@@ -170,7 +211,6 @@ public class ModConfig implements ConfigData {
     public static void save() {
         AutoConfig.getConfigHolder(ModConfig.class).save();
     }
-
     public enum MaceEnchantMode {
         DENSITY, BREACH;
 
@@ -184,7 +224,6 @@ public class ModConfig implements ConfigData {
                     : Component.literal("Breach").withStyle(ChatFormatting.GOLD);
         }
     }
-
     public enum AimMode {
         WHILE_FALLING, ALWAYS;
 
@@ -198,20 +237,6 @@ public class ModConfig implements ConfigData {
                     : Component.literal("Always").withStyle(ChatFormatting.AQUA);
         }
     }
-
-    public enum StunSlamMode {
-        NORMAL, SAFE, UNSAFE;
-
-        @Override
-        public String toString() {
-            return switch (this) {
-                case NORMAL -> "Normal";
-                case SAFE -> "Safe";
-                case UNSAFE -> "Unsafe";
-            };
-        }
-    }
-
     public enum AttributeSwapMode {
         ALL("All"), WEAPONS_ONLY("Weapons Only");
 
@@ -226,7 +251,6 @@ public class ModConfig implements ConfigData {
             return label;
         }
     }
-
     public enum BreachSwapTriggerMode {
         WEAPONS("Weapons"), ALL("All");
 
@@ -241,7 +265,6 @@ public class ModConfig implements ConfigData {
             return label;
         }
     }
-
     public enum StunSlamTriggerMode {
         WEAPONS("Weapons"), ALL("All");
 
@@ -256,11 +279,9 @@ public class ModConfig implements ConfigData {
             return label;
         }
     }
-
     public enum ReturnSlotMode {
         PREVIOUS, SWORD, AXE, ELYTRA
     }
-
     public enum AimBone {
         EYE, CHEST, LEGS;
 

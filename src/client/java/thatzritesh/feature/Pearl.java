@@ -1,14 +1,13 @@
-package com.ritesh.feature;
+package thatzritesh.feature;
 
-import com.ritesh.config.ModConfig;
-import com.ritesh.mixin.InventoryAccessor;
+import thatzritesh.config.ModConfig;
+import thatzritesh.mixin.InventoryAccessor;
 import net.minecraft.client.Minecraft;
 import net.minecraft.client.player.LocalPlayer;
-import net.minecraft.world.item.Items;
 import net.minecraft.network.protocol.game.ServerboundMovePlayerPacket;
 import net.minecraft.network.protocol.game.ServerboundSetCarriedItemPacket;
+import net.minecraft.world.item.Items;
 import net.minecraft.world.phys.Vec3;
-
 public class Pearl {
     private static boolean pearlThrown = false;
     private static float pearlSavedYaw = 0f;

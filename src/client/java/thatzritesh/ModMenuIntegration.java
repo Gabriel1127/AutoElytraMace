@@ -1,6 +1,6 @@
-package com.ritesh;
+package thatzritesh;
 
-import com.ritesh.config.ModConfig;
+import thatzritesh.config.ModConfig;
 import com.terraformersmc.modmenu.api.ConfigScreenFactory;
 import com.terraformersmc.modmenu.api.ModMenuApi;
 

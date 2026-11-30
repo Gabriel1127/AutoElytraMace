@@ -1,11 +1,10 @@
-package com.ritesh.feature;
+package thatzritesh.feature;
 
-import com.ritesh.config.ModConfig;
+import thatzritesh.config.ModConfig;
 import net.minecraft.client.Minecraft;
 import net.minecraft.client.player.LocalPlayer;
 import net.minecraft.world.entity.Entity;
 import net.minecraft.world.entity.player.Player;
-
 public class Coordinator {
 
     // Called every render frame (from BettermaceswapClient or mixin)
@@ -44,8 +43,14 @@ public class Coordinator {
         // Pearl Catch
         Pearl.tick(client);
 
+        // Landing preview (purple pearl block, red landing block; updates every 2 ticks)
+        LandingPreview.tick(client);
+
         // Stun Slam
         StunSlam.tick(client);
+
+        // Spear Reach Swap + Double Pop
+        SpearCombo.tick(client);
 
         // Misc (lunge swap, wind charge, elytra boost, air pots)
         Misc.tick(client);
@@ -56,10 +61,20 @@ public class Coordinator {
         Combat.onHit(player, target);
     }
 
-    // Called when the player attacks (miss / block hit)
-    public static void onAttack(Player player) {
-        if (player instanceof LocalPlayer cp)
+    // Called before a normal hit goes out. Returns true if Spear Reach Swap took over the hit.
+    public static boolean interceptHit(Player player, Entity target) {
+        return player instanceof LocalPlayer cp && SpearCombo.onHit(cp, target);
+    }
+
+    // Called when the player attacks (miss / block hit).
+    // Returns true if the click was taken over (Spear Reach Swap) and must be cancelled.
+    public static boolean onAttack(Player player) {
+        if (player instanceof LocalPlayer cp) {
+            if (SpearCombo.onAttack(cp))
+                return true;
             Misc.onAttack(cp);
+        }
+        return false;
     }
 
     // Called on block hit (for lunge swap)
@@ -98,7 +113,9 @@ public class Coordinator {
     public static void fullReset(LocalPlayer player) {
         Combat.reset(player);
         StunSlam.reset();
+        SpearCombo.reset();
         Pearl.reset();
+        LandingPreview.reset();
         AimAssist.reset();
         AimAssist.resetTriggerBot();
         Misc.reset();

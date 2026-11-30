@@ -1,4 +1,4 @@
-package com.ritesh;
+package thatzritesh;
 
 import net.fabricmc.api.ModInitializer;
 import org.slf4j.Logger;

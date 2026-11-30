@@ -1,26 +1,27 @@
-package com.ritesh;
+package thatzritesh;
 
-import com.ritesh.config.ModConfig;
-import com.ritesh.feature.Coordinator;
-import com.ritesh.feature.GearUp;
-import com.ritesh.command.BmsCommand;
-import net.fabricmc.fabric.api.client.command.v2.ClientCommandRegistrationCallback;
-import com.ritesh.keybind.KeyBindings;
+import thatzritesh.command.BmsCommand;
+import thatzritesh.config.ModConfig;
+import thatzritesh.feature.Coordinator;
+import thatzritesh.feature.GearUp;
+import thatzritesh.feature.LandingPreview;
+import thatzritesh.keybind.KeyBindings;
 import me.shedaniel.autoconfig.AutoConfig;
 import me.shedaniel.autoconfig.serializer.GsonConfigSerializer;
 import net.fabricmc.api.ClientModInitializer;
 import net.fabricmc.fabric.api.client.event.lifecycle.v1.ClientTickEvents;
+import net.fabricmc.fabric.api.client.command.v2.ClientCommandRegistrationCallback;
 import net.fabricmc.fabric.api.client.rendering.v1.hud.HudElementRegistry;
 import net.fabricmc.fabric.api.client.rendering.v1.hud.VanillaHudElements;
-import net.minecraft.resources.Identifier;
+import net.fabricmc.fabric.api.client.rendering.v1.level.LevelRenderEvents;
 import net.fabricmc.fabric.api.event.player.UseItemCallback;
+import net.minecraft.ChatFormatting;
 import net.minecraft.client.Minecraft;
 import net.minecraft.client.player.LocalPlayer;
-import net.minecraft.world.item.Items;
 import net.minecraft.network.chat.Component;
+import net.minecraft.resources.Identifier;
 import net.minecraft.world.InteractionResult;
-import net.minecraft.ChatFormatting;
-
+import net.minecraft.world.item.Items;
 public class BettermaceswapClient implements ClientModInitializer {
     private boolean wasBreachSwapPressed = false;
     private boolean wasStunSlamPressed = false;
@@ -34,6 +35,8 @@ public class BettermaceswapClient implements ClientModInitializer {
     private boolean wasGearUpPressed = false;
     private boolean wasGearUp2Pressed = false;
     private boolean wasGearUp3Pressed = false;
+    private boolean wasSpearReachSwapPressed = false;
+    private boolean wasDoublePopPressed = false;
 
     public void onInitializeClient() {
 
@@ -43,11 +46,14 @@ public class BettermaceswapClient implements ClientModInitializer {
         AutoConfig.register(ModConfig.class, GsonConfigSerializer::new);
         KeyBindings.register();
 
-        // Per-frame aim assist (same as 1.21.11): HudRenderCallback was removed, HudElementRegistry replaces it.
+        // Per-frame aim assist: HudRenderCallback was removed, HudElementRegistry replaces it.
         HudElementRegistry.attachElementBefore(
                 VanillaHudElements.CHAT,
                 Identifier.fromNamespaceAndPath("bettermaceswap", "aim_assist"),
                 (graphics, tickCounter) -> Coordinator.onRender(Minecraft.getInstance()));
+
+        // Landing preview boxes (26.1: WorldRenderEvents became LevelRenderEvents)
+        LevelRenderEvents.COLLECT_SUBMITS.register(LandingPreview::render);
 
         UseItemCallback.EVENT.register((player, world, hand) -> {
             Minecraft client = Minecraft.getInstance();
@@ -192,6 +198,30 @@ public class BettermaceswapClient implements ClientModInitializer {
                     GearUp.start(client, 3);
                 }
                 wasGearUp3Pressed = gearUp3Pressed;
+
+                boolean reachSwapPressed = KeyBindings.SPEAR_REACH_SWAP_TOGGLE.isDown();
+                if (!reachSwapPressed && wasSpearReachSwapPressed) {
+                    cfg.spearReachSwapEnabled = !cfg.spearReachSwapEnabled;
+                    ModConfig.save();
+                    if (cfg.showActionBarMessages)
+                        client.gui.hud.setOverlayMessage(Component.literal("Spear Reach Swap: ").append(
+                                Component.literal(cfg.spearReachSwapEnabled ? "ON" : "OFF")
+                                        .withStyle(cfg.spearReachSwapEnabled ? ChatFormatting.GREEN : ChatFormatting.RED)),
+                                false);
+                }
+                wasSpearReachSwapPressed = reachSwapPressed;
+
+                boolean doublePopPressed = KeyBindings.DOUBLE_POP_TOGGLE.isDown();
+                if (!doublePopPressed && wasDoublePopPressed) {
+                    cfg.doublePopEnabled = !cfg.doublePopEnabled;
+                    ModConfig.save();
+                    if (cfg.showActionBarMessages)
+                        client.gui.hud.setOverlayMessage(Component.literal("Double Pop: ").append(
+                                Component.literal(cfg.doublePopEnabled ? "ON" : "OFF")
+                                        .withStyle(cfg.doublePopEnabled ? ChatFormatting.GREEN : ChatFormatting.RED)),
+                                false);
+                }
+                wasDoublePopPressed = doublePopPressed;
 
                 Coordinator.tick(client);
             }

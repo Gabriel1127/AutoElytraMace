@@ -1,14 +1,13 @@
-package com.ritesh.feature;
+package thatzritesh.feature;
 
 import net.minecraft.world.item.component.SwingAnimation;
-import com.ritesh.config.ModConfig;
-import com.ritesh.mixin.InventoryAccessor;
+import thatzritesh.config.ModConfig;
+import thatzritesh.mixin.InventoryAccessor;
 import net.minecraft.client.Minecraft;
 import net.minecraft.client.player.LocalPlayer;
-import net.minecraft.world.entity.Entity;
 import net.minecraft.network.protocol.game.ServerboundSetCarriedItemPacket;
 import net.minecraft.world.InteractionHand;
-
+import net.minecraft.world.entity.Entity;
 public class StunSlam {
     private static Entity slamTarget = null;
     private static int slamMaceSlot = -1;
@@ -21,6 +20,7 @@ public class StunSlam {
     private static int slamReturnDelay = 0;
     private static int axeSwingDelay = 0;
     private static boolean axeSwingHasMace = false;
+    private static boolean axeSwingPending = false;
     private static boolean slamFollowUpPending = false;
     private static Entity slamFollowUpTarget = null;
     private static int slamFollowUpSlot = -1;
@@ -61,16 +61,16 @@ public class StunSlam {
             slamReturnSlotQueued = -1;
         }
 
-        if (axeSwingDelay > 0 && --axeSwingDelay == 0) {
-            if (slamTarget != null && slamTarget.isAlive()) {
-                if (axeSwingHasMace) {
+        if (axeSwingPending && --axeSwingDelay <= 0) {
+            axeSwingPending = false;
+            if (axeSwingHasMace) {
+                if (slamTarget != null && slamTarget.isAlive()) {
                     int captured = slamReturnSlotQueued;
                     queueMaceSlam(slamTarget, slamMaceSlot, cfg.stunSlamReturnSlot ? captured : slamMaceSlot, 0);
-                } else {
-                    if (cfg.stunSlamReturnSlot) {
-                        queueSlotReturn(slamReturnSlotQueued, 4);
-                    }
                 }
+            } else if (cfg.stunSlamReturnSlot) {
+                // No mace: swap back to the item you started with. Not tied to the target being alive.
+                queueSlotReturn(slamReturnSlotQueued, cfg.noMaceReturnDelay);
             }
             slamTarget = null;
         }
@@ -119,6 +119,7 @@ public class StunSlam {
         isAttacking = false;
         isInSlamCombo = false;
         axeSwingDelay = 0;
+        axeSwingPending = false;
         axeSwingHasMace = false;
         slamFollowUpPending = false;
         slamFollowUpTarget = null;
@@ -134,6 +135,8 @@ public class StunSlam {
     public static void setSlamMaceSlot(int v) { slamMaceSlot = v; }
     public static void setSlamTarget(Entity v) { slamTarget = v; }
     public static void setSlamReturnSlotQueued(int v) { slamReturnSlotQueued = v; }
-    public static void setAxeSwingDelay(int v) { axeSwingDelay = v; }
+    public static void setAxeSwingDelay(int v) { axeSwingDelay = v; axeSwingPending = true; }
+    /** True while a no-mace stun is still waiting to swap back to the original item. */
+    public static boolean isNoMaceReturnPending() { return (axeSwingPending && !axeSwingHasMace) || slamFollowUpPending; }
     public static void setAxeSwingHasMace(boolean v) { axeSwingHasMace = v; }
 }

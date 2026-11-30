@@ -1,8 +1,10 @@
-# BetterMaceSwap
+# Better Mace Swap
+
+*Formerly known as **BetterMaceSwap**.*
 
 A client-side Fabric mod that automates mace PvP combat sequences — no manual hotkey juggling required. Focus on the fight, not the inventory.
 
-> **73,000+ downloads on CurseForge** · [CurseForge](https://www.curseforge.com/minecraft/mc-mods/bettermaceswap) · [Discord](https://discord.gg/K4YG6DnAVu)
+> **86,000+ downloads on CurseForge** · [CurseForge](https://www.curseforge.com/minecraft/mc-mods/better-mace-swap) · [Discord](https://discord.gg/4C6rwxVTyq)
 
 **Minecraft 26.3** · Fabric · Client-side
 
@@ -13,9 +15,16 @@ A client-side Fabric mod that automates mace PvP combat sequences — no manual 
 **Combat**
 - **Auto Attribute Swap** — swaps to mace after a sword/axe hit, swaps back after a configurable delay
 - **Smart Switch** — auto picks Density when falling, Breach when grounded
-- **Auto Stun Slam** — axe-stuns shields, mace slam follow-up, sword chain finish. Normal / Safe / Unsafe modes + Return Slot
-- **Lunge Swap** — swaps to your lunge spear, swaps back automatically
+- **Auto Stun Slam** — axe-stuns shields, mace slam follow-up. Axe to Mace Delay slider (0-3 ticks) + Return Slot
 - **Target filters** — choose Players and/or Mobs separately for combat and aim
+
+**Spear**
+- **Lunge Swap** — swaps to your lunge spear, swaps back automatically
+- **Spear Reach Swap** — hits with the spear first, then the mace, including targets just past normal reach
+- **Double Pop** — while falling with a spear, follows the spear hit with a mace hit
+
+**Highlights**
+- **Pearl and landing highlights** — marks where an opponent's pearl or fall will land, in colours you choose
 
 **Pearl & Wind Charge**
 - **Pearl Catch** — fires a Wind Charge after an Ender Pearl throw, with configurable catch delay, return angle and return slot
@@ -37,11 +46,34 @@ A client-side Fabric mod that automates mace PvP combat sequences — no manual 
 - **Mod Menu config** — tabbed screen with tooltips on every option
 - Action bar messages for toggles and Gear Up
 
+## Changelog
+
+### 6.0.0
+
+**Renamed:** BetterMaceSwap is now **Better Mace Swap**. The mod ID is unchanged, so your settings, keybinds and Gear Up kits carry over.
+
+**Added**
+- Spear Reach Swap and Double Pop (with Double Pop Auto Engage)
+- Spear tab in Mod Menu, `/bms spear` commands and two spear toggle keybinds (unbound by default)
+- Pearl highlight and landing highlight, with colour pickers
+- Axe to Mace Delay and No Mace: Swap Back Delay sliders
+
+**Changed**
+- Clearer names and tooltips for every delay slider
+- Lunge Swap settings moved to the Spear tab
+- Spear to Mace Delay is now 0-2 ticks (default 0)
+- The Normal / Safe / Unsafe stun slam modes are replaced by the Axe to Mace Delay slider
+- New defaults: Lunge Spear Hold 1, No Mace: Wait After Axe 1, Return Slot off, Return Angle off, Elytra Boost on (saved settings are not overwritten)
+
+**Fixed**
+- Stun slam without a mace now swaps back correctly, even after a second click
+- Lunge Swap no longer takes a click meant for a nearby target
+
 ## Installation
 
 1. Install [Fabric Loader 0.19.5+](https://fabricmc.net/use/installer/)
 2. Install **Fabric API**, **Cloth Config** and **Mod Menu**
-3. Download the latest jar from [CurseForge](https://www.curseforge.com/minecraft/mc-mods/bettermaceswap)
+3. Download the latest jar from [CurseForge](https://www.curseforge.com/minecraft/mc-mods/better-mace-swap)
 4. Drop it into `.minecraft/mods` and launch
 
 ## Commands
@@ -50,19 +82,20 @@ A client-side Fabric mod that automates mace PvP combat sequences — no manual 
 
 | Command | What it does |
 | --- | --- |
-| `/bms status` | Clickable category list: combat, targets, stunslam, pearl, aim, windcharge, misc, all |
+| `/bms status` | Clickable category list: combat, targets, stunslam, pearl, aim, windcharge, misc, spear, all |
 | `/bms menu` | Opens the config screen |
 | `/bms combat <feature> [on/off/toggle]` | attributeswap, smartswitch, mace_mode, target_players, target_mobs… |
-| `/bms stunslam <option>` | stun_slam, trigger_mode, return_slot, mode (normal/safe/unsafe) |
+| `/bms stunslam <option>` | stun_slam, trigger_mode, return_slot |
 | `/bms pearl <option>` | pearl_catch, return_angle, return_mode |
 | `/bms aim <option>` | aim_assist, bone, mode, triggerbot, auto_chestplate, targets |
-| `/bms misc <option>` | lungeswap, wind, rocketboost, autojump_wind, elytra_boost, airpots, action_bar, experimental_pearl |
+| `/bms spear <option>` | reach_swap, reach_delay, double_pop, auto_engage |
+| `/bms misc <option>` | lungeswap, wind, rocketboost, autojump_wind, elytra_boost, airpots, action_bar, experimental_pearl, highlight_pearl, highlight_landing |
 | `/bms misc record_inv_1..3` | Records your inventory as Gear Up kit 1–3 |
 | `/bms misc gearup_1..3` | Restores Gear Up kit 1–3 |
 
 ## Keybinds
 
-Find them in Minecraft Controls under **BetterMaceSwap**.
+Find them in Minecraft Controls under **Better Mace Swap**.
 
 | Action | Default |
 | --- | --- |
@@ -74,6 +107,8 @@ Find them in Minecraft Controls under **BetterMaceSwap**.
 | Toggle Trigger Bot | K |
 | Toggle Lunge Swap | *unbound* |
 | Toggle Pearl Catch | *unbound* |
+| Toggle Spear Reach Swap | *unbound* |
+| Toggle Double Pop | *unbound* |
 | Arm Elytra Boost | *unbound* |
 | Quick Gear Up 1 / 2 / 3 | *unbound* |
 
@@ -89,7 +124,7 @@ gradlew build
 
 ## Support
 
-Questions, bugs or suggestions? Join the [Discord](https://discord.gg/K4YG6DnAVu). Like the mod? [Ko-fi](https://ko-fi.com/thatzritesh)
+Questions, bugs or suggestions? Join the [Discord](https://discord.gg/4C6rwxVTyq). Like the mod? [Ko-fi](https://ko-fi.com/thatzritesh)
 
 ## License
 

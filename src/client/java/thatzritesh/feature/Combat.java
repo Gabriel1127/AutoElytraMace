@@ -1,11 +1,14 @@
-package com.ritesh.feature;
+package thatzritesh.feature;
 
 import net.minecraft.world.item.component.SwingAnimation;
-import com.ritesh.config.ModConfig;
-import com.ritesh.feature.Misc;
-import com.ritesh.mixin.InventoryAccessor;
+import thatzritesh.config.ModConfig;
+import thatzritesh.feature.Misc;
+import thatzritesh.mixin.InventoryAccessor;
 import net.minecraft.client.Minecraft;
 import net.minecraft.client.player.LocalPlayer;
+import net.minecraft.core.component.DataComponents;
+import net.minecraft.core.registries.BuiltInRegistries;
+import net.minecraft.world.InteractionHand;
 import net.minecraft.world.entity.Entity;
 import net.minecraft.world.entity.LivingEntity;
 import net.minecraft.world.entity.Mob;
@@ -13,14 +16,7 @@ import net.minecraft.world.entity.animal.Animal;
 import net.minecraft.world.entity.player.Player;
 import net.minecraft.world.item.ItemStack;
 import net.minecraft.world.item.Items;
-import net.minecraft.network.protocol.game.ServerboundSetCarriedItemPacket;
-import net.minecraft.core.component.DataComponents;
-import net.minecraft.core.registries.BuiltInRegistries;
 import net.minecraft.world.item.enchantment.ItemEnchantments;
-import net.minecraft.world.InteractionHand;
-import net.minecraft.world.phys.EntityHitResult;
-import net.minecraft.world.phys.HitResult;
-
 public class Combat {
     private static int originalSlot = -1;
     private static int swapBackTimer = 0;
@@ -34,6 +30,9 @@ public class Combat {
         if (StunSlam.isInSlamCombo())
             return;
         if (StunSlam.isAttacking())
+            return;
+        // Spear Combo does its own mace hit; don't let the normal attribute swap fire on top of it.
+        if (SpearCombo.isStriking() || SpearCombo.isBusy())
             return;
         ModConfig cfg = ModConfig.get();
         if (Misc.isLungeSwapPending())
@@ -59,9 +58,13 @@ public class Combat {
 
         if (slamAllowed && target instanceof LivingEntity tp) {
             if (tp.isBlocking() && player.distanceTo(target) <= 3.0) {
-                int axeSlot = findItem(player, "axe");
+                int axeSlot = findItem(player, "_axe");
                 boolean wantDensity = cfg.maceMode == ModConfig.MaceEnchantMode.DENSITY;
                 int maceSlot = findBestMace(player, wantDensity);
+                // No-mace stun already running: a second click would see the axe as the "starting" slot and
+                // overwrite the return slot with it, so you never swapped back. Let the first one finish.
+                if (maceSlot == -1 && StunSlam.isNoMaceReturnPending())
+                    return;
                 int returnAfterSlam = (swordSlotBeforeAxe != -1) ? swordSlotBeforeAxe : startingSlot;
                 swordSlotBeforeAxe = -1;
 
@@ -78,10 +81,7 @@ public class Combat {
                         StunSlam.setInSlamCombo(false);
                     }
                     StunSlam.setSlamReturnSlotQueued(returnAfterSlam);
-                    int slamDelay = switch (cfg.stunSlamMode) {
-                        case SAFE -> 1;
-                        case UNSAFE, NORMAL -> 0;
-                    };
+                    int slamDelay = cfg.stunSlamSpeed;
                     StunSlam.queueMaceSlam(target, maceSlot, cfg.stunSlamReturnSlot ? returnAfterSlam : maceSlot,
                             slamDelay);
                     return;

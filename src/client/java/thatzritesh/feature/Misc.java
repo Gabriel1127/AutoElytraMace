@@ -1,18 +1,22 @@
-package com.ritesh.feature;
+package thatzritesh.feature;
 
 import net.minecraft.world.item.component.SwingAnimation;
-import com.ritesh.config.ModConfig;
-import com.ritesh.mixin.InventoryAccessor;
+import thatzritesh.config.ModConfig;
+import thatzritesh.mixin.InventoryAccessor;
 import net.minecraft.client.Minecraft;
 import net.minecraft.client.player.LocalPlayer;
-import net.minecraft.world.item.ItemStack;
-import net.minecraft.world.item.Items;
 import net.minecraft.network.protocol.game.ServerboundMovePlayerPacket;
 import net.minecraft.network.protocol.game.ServerboundSetCarriedItemPacket;
 import net.minecraft.world.InteractionHand;
-
+import net.minecraft.world.item.ItemStack;
+import net.minecraft.world.item.Items;
 public class Misc {
     // --- Lunge Swap (Misc category) ---
+    /** Lunge swap backs off when a target is this close (blocks) and this near the crosshair (blocks of slack). */
+    private static final double LUNGE_HIT_GUARD_RANGE = 3.5;
+    private static final double LUNGE_HIT_GUARD_TOLERANCE = 0.4;
+    private static boolean modFiringWind = false;
+    public static boolean isModFiringWind() { return modFiringWind; }
     private static boolean lungeSwapPending = false;
     private static int lungeReturnSlot = -1;
     private static int lungeSwapDelay = 0;
@@ -49,7 +53,7 @@ public class Misc {
         if (elytraBoostArmed && p.onGround()) {
             elytraBoostArmed = false;
         } else if (elytraBoostArmed && cfg.showActionBarMessages) {
-            client.gui.hud.setOverlayMessage(net.minecraft.network.chat.Component.literal("Elytra Boost: ")
+            Minecraft.getInstance().gui.hud.setOverlayMessage(net.minecraft.network.chat.Component.literal("Elytra Boost: ")
                     .append(net.minecraft.network.chat.Component.literal("ARMED")
                             .withStyle(net.minecraft.ChatFormatting.GREEN)),
                     false);
@@ -57,7 +61,7 @@ public class Misc {
 
         if (elytraBoostFiredMessageClear > 0 && --elytraBoostFiredMessageClear == 0) {
             if (cfg.showActionBarMessages)
-                client.gui.hud.setOverlayMessage(net.minecraft.network.chat.Component.literal(""), false);
+                Minecraft.getInstance().gui.hud.setOverlayMessage(net.minecraft.network.chat.Component.literal(""), false);
         }
 
         // Alien WC redirect
@@ -75,6 +79,7 @@ public class Misc {
             } else {
                 lungeSwapPending = false;
                 if (lungeReturnSlot != -1) {
+                    SpearCombo.releaseEngageKey();
                     inv.setSelectedSlot(lungeReturnSlot);
                     client.getConnection().send(new ServerboundSetCarriedItemPacket(lungeReturnSlot));
                     lungeReturnSlot = -1;
@@ -86,7 +91,8 @@ public class Misc {
         if (jumpDelay > 0 && --jumpDelay == 0)
             p.jumpFromGround();
 
-        if (cfg.autoJumpWindCharge && p.onGround() && windActionCooldown <= 0 && p.getXRot() > 70.0F) {
+        if (cfg.autoJumpWindCharge && p.onGround() && windActionCooldown <= 0 && p.getXRot() > 70.0F
+                && !SpearCombo.suppressWind()) {
             int wcSlot = Combat.findItem(p, "wind_charge");
             if (wcSlot != -1 && client.options.keyUse.isDown()) {
                 ItemStack wc = p.getInventory().getItem(wcSlot);
@@ -140,6 +146,8 @@ public class Misc {
         boolean usePressed = mc.options.keyUse.isDown();
         boolean justPressed = usePressed && !wasUsePressed;
         wasUsePressed = usePressed;
+        // Spear combos press/release the use key themselves; that is not the player right-clicking.
+        if (SpearCombo.suppressWind()) return;
         if (justPressed && windActionCooldown <= 0) {
             ItemStack offHandStack = p.getOffhandItem();
             if (!offHandStack.isEmpty() && offHandStack.getItem().getUseDuration(offHandStack, p) > 0) {
@@ -192,7 +200,12 @@ public class Misc {
         LocalPlayer p = client.player;
         if (p == null) return;
         InteractionHand fireHand = (windSlot == -1) ? InteractionHand.OFF_HAND : InteractionHand.MAIN_HAND;
-        client.gameMode.useItem(p, fireHand);
+        modFiringWind = true;
+        try {
+            client.gameMode.useItem(p, fireHand);
+        } finally {
+            modFiringWind = false;
+        }
         p.swing(fireHand, SwingAnimation.DEFAULT, true);
         float savedYaw = p.getYRot();
         boolean pearlFire = Pearl.isPearlCatchFire();
@@ -215,7 +228,12 @@ public class Misc {
         LocalPlayer p = client.player;
         if (p == null) return;
         if (p.getOffhandItem().is(Items.WIND_CHARGE)) {
-            client.gameMode.useItem(p, InteractionHand.OFF_HAND);
+            modFiringWind = true;
+            try {
+                client.gameMode.useItem(p, InteractionHand.OFF_HAND);
+            } finally {
+                modFiringWind = false;
+            }
             p.swing(InteractionHand.OFF_HAND, SwingAnimation.DEFAULT, true);
             return;
         }
@@ -285,7 +303,12 @@ public class Misc {
             client.getConnection().send(new ServerboundMovePlayerPacket.Rot(
                     p.getYRot(), fireAngle, p.onGround(), false));
         InteractionHand hand = offhand ? InteractionHand.OFF_HAND : InteractionHand.MAIN_HAND;
-        client.gameMode.useItem(p, hand);
+        modFiringWind = true;
+        try {
+            client.gameMode.useItem(p, hand);
+        } finally {
+            modFiringWind = false;
+        }
         p.swing(hand, SwingAnimation.DEFAULT, true);
         alienWcRedirectAnglePending = (float) cfg.elytraBoostRedirectAngle;
         alienWcRedirectDelay = cfg.elytraBoostRedirectTicks;
@@ -335,6 +358,12 @@ public class Misc {
         if (!cfg.lungeSwapEnabled || lungeSwapPending) return false;
         // Crosshair on an entity in reach -> normal hit, no lunge swap
         if (crosshairOnEntity(client)) return false;
+        // Spear Reach Swap ON: a target anywhere in spear reach (up to the fixed max reach, 5.0 blocks)
+        // counts as a hit, so lunge swap must not take the click
+        if (SpearCombo.hasTargetInSpearRange(p)) return false;
+        // A target right at the crosshair in hit range means you wanted to hit it, not lunge. The vanilla
+        // crosshair check is exact, so a click that is a hair off the hitbox used to count as a miss.
+        if (SpearCombo.hasTargetNearCrosshair(p, LUNGE_HIT_GUARD_RANGE, LUNGE_HIT_GUARD_TOLERANCE)) return false;
         ItemStack held = p.getMainHandItem();
         if (isMiningTool(held)) return false;
         if (Combat.isSword(held) || Combat.isAxe(held) || held.is(Items.MACE) || Combat.isSpear(held)) return false;

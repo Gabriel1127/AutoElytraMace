@@ -2,27 +2,28 @@
 	"schemaVersion": 1,
 	"id": "bettermaceswap",
 	"version": "${version}",
-	"name": "BetterMaceSwap",
-	"description": "Mace PvP practice tool: Attribute Swap, Stun Slam, Pearl Catch, Aim Assist, Gear Up kits and more.",
+	"name": "Better Mace Swap",
+	"description": "Mace PvP practice tool: Attribute Swap, Stun Slam, Spear Combos, Pearl Catch, Aim Assist, Gear Up kits and more.\n\nA client-side Fabric mod, built for practice on your own server or with friends. Check the rules of any server before you use it.\n\nFormerly BetterMaceSwap.",
 	"authors": [
-		"RITESH_911"
+		"thatzritesh"
 	],
 	"contact": {
-		"sources": "https://github.com/thatzritesh911/BetterMaceSwap/tree/5.0.0-26.3",
-		"homepage": "https://www.curseforge.com/minecraft/mc-mods/bettermaceswap"
+		"sources": "https://github.com/thatzritesh/Better-Mace-Swap/tree/6.0.0-26.3",
+		"homepage": "https://www.curseforge.com/minecraft/mc-mods/better-mace-swap",
+		"issues": "https://github.com/thatzritesh/Better-Mace-Swap/issues"
 	},
 	"license": "MIT",
 	"icon": "assets/bettermaceswap/icon.png",
 	"environment": "client",
 	"entrypoints": {
 		"main": [
-			"com.ritesh.Bettermaceswap"
+			"thatzritesh.Bettermaceswap"
 		],
 		"client": [
-			"com.ritesh.BettermaceswapClient"
+			"thatzritesh.BettermaceswapClient"
 		],
 		"modmenu": [
-			"com.ritesh.ModMenuIntegration"
+			"thatzritesh.ModMenuIntegration"
 		]
 	},
 	"mixins": [
