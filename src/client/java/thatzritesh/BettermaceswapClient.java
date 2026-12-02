@@ -29,7 +29,6 @@ import net.minecraft.world.inventory.ContainerInput;
 import net.minecraft.world.item.Items;
 import net.minecraft.world.item.Item;
 import net.minecraft.world.item.component.SwingAnimation;
-import net.minecraft.world.phys.EntityHitResult;
 import thatzritesh.mixin.InventoryAccessor;
 import thatzritesh.config.ModConfig;
 import me.shedaniel.autoconfig.AutoConfig;
@@ -52,10 +51,10 @@ public class BettermaceswapClient implements ClientModInitializer {
     private void saveSettings(){
         Properties p=new Properties();p.setProperty("players", ""+players);p.setProperty("monsters", ""+monsters);
         p.setProperty("animals", ""+animals);p.setProperty("misc", ""+misc);p.setProperty("friends",String.join(",",friends));
-        try{Files.createDirectories(settings.getParent());try(var out=Files.newOutputStream(settings)){p.store(out,"AutoMace V4");}}catch(java.io.IOException e){message(Minecraft.getInstance(),"Erro ao salvar configuracao");}
+        try{Files.createDirectories(settings.getParent());try(var out=Files.newOutputStream(settings)){p.store(out,"AutoMace V5");}}catch(java.io.IOException e){message(Minecraft.getInstance(),"Erro ao salvar configuracao");}
     }
     private void openMenu(Minecraft c){
-        var b=ConfigBuilder.create().setParentScreen(c.gui.screen()).setTitle(Component.literal("Auto Elytra Mace V4"));
+        var b=ConfigBuilder.create().setParentScreen(c.gui.screen()).setTitle(Component.literal("Auto Elytra Mace V5"));
         var eb=b.entryBuilder();
         var f=b.getOrCreateCategory(Component.literal("Amigos"));
         Set<String> names=new TreeSet<>(String.CASE_INSENSITIVE_ORDER);names.addAll(friends);
@@ -84,7 +83,9 @@ public class BettermaceswapClient implements ClientModInitializer {
     private LocalPlayer owner;
     private boolean held;
     private boolean jumpHeld;
-    private int age, phase, wait, healTicks, healCooldown, rocketCooldown;
+    private int age, phase, wait, healTicks, healCooldown, rocketCooldown, strikeTicks;
+    private static final double PREP_RANGE = 5.5;
+    private static final double HIT_RANGE = 3.0;
     private boolean useHeld;
     private static final double RANGE = 40.0;
     private Entity nearest(Minecraft c, LocalPlayer p) {
@@ -110,7 +111,7 @@ public class BettermaceswapClient implements ClientModInitializer {
             if(--healTicks==0){c.options.keyUse.setDown(false);useHeld=false;healCooldown=40;phase=p.onGround()?0:7;}
             return true;
         }
-        if(p.getHealth()>12 || healCooldown>0 ) return false;
+        if(p.getHealth()>12 || healCooldown>0 || phase==4 || phase==5) return false;
         if(!p.onGround() && (!p.isFallFlying() || ground(c,p)<Math.max(8,-p.getDeltaMovement().y*40))) return false;
         Item[] foods={Items.ENCHANTED_GOLDEN_APPLE,Items.GOLDEN_APPLE,Items.COOKED_BEEF,Items.COOKED_PORKCHOP,Items.BREAD};
         for(Item food:foods){
@@ -193,6 +194,26 @@ public class BettermaceswapClient implements ClientModInitializer {
         double y=target.getY()+target.getBbHeight()*0.5-p.getEyeY();
         rotate(c,(float)Math.toDegrees(Math.atan2(-x,z)),climb?-45f:(float)-Math.toDegrees(Math.atan2(y,Math.hypot(x,z))));
     }
+    private Vec3 strikePoint(LocalPlayer p) {
+        Vec3 eyes=p.getEyePosition();
+        var box=target.getBoundingBox();
+        return new Vec3(
+            Math.max(box.minX,Math.min(box.maxX,eyes.x)),
+            Math.max(box.minY,Math.min(box.maxY,eyes.y)),
+            Math.max(box.minZ,Math.min(box.maxZ,eyes.z)));
+    }
+    private double strikeDistance(LocalPlayer p) {
+        Vec3 eyes=p.getEyePosition(), point=strikePoint(p);
+        double x=eyes.x-point.x,y=eyes.y-point.y,z=eyes.z-point.z;
+        return Math.sqrt(x*x+y*y+z*z);
+    }
+    private boolean clearStrike(Minecraft c,LocalPlayer p) {
+        Vec3 eyes=p.getEyePosition();
+        return c.level.clip(new ClipContext(eyes,strikePoint(p),ClipContext.Block.COLLIDER,ClipContext.Fluid.NONE,p)).getType()==HitResult.Type.MISS;
+    }
+    private void recover(Minecraft c,String reason) {
+        phase=7;strikeTicks=0;message(c,"Recuperando voo: "+reason);
+    }
     private void tick(Minecraft c) {
         boolean down=toggle.isDown();
         boolean press=down&&!held; held=down;
@@ -205,7 +226,7 @@ public class BettermaceswapClient implements ClientModInitializer {
         if(press){
             target=nearest(c,p);
             if(target==null){message(c,"Nenhum alvo em 40 blocos");return;}
-            owner=p;phase=0;age=0;wait=0;healTicks=0;healCooldown=0;rocketCooldown=0;
+            owner=p;phase=0;age=0;wait=0;healTicks=0;healCooldown=0;rocketCooldown=0;strikeTicks=0;
             message(c,"LIGADO: "+target.getName().getString());
         }
         if(target==null)return;
@@ -252,24 +273,58 @@ public class BettermaceswapClient implements ClientModInitializer {
                 if(rocketCooldown==0 && p.getDeltaMovement().y<0.1){phase=2;wait=8;}
             }
             case 4 -> {
-                if(!p.onGround() && ground(c,p)<Math.max(4,-p.getDeltaMovement().y*4) && p.distanceToSqr(target)>9){phase=7;return;}
-                aim(c,false);
                 if(p.onGround()){phase=0;return;}
-                if(p.distanceToSqr(target)<9 && p.getDeltaMovement().y<0 && c.hitResult instanceof EntityHitResult h && h.getEntity()==target){
-                    if(!select(c,Items.MACE)||!p.getMainHandItem().is(Items.MACE)){message(c,"Tentando equipar clava");return;}
-                    if(!equip(c,Items.NETHERITE_CHESTPLATE)){phase=7;message(c,"Falha ao equipar peitoral");return;}
-                    phase=5;
+                aim(c,false);
+                double distance=strikeDistance(p);
+                double vertical=p.getDeltaMovement().y;
+                // Prepare the weapon before entering melee range. Do not depend on a cached crosshair hit.
+                if(vertical<0 && distance<=PREP_RANGE && clearStrike(c,p)){
+                    if(!p.getMainHandItem().is(Items.MACE) && !select(c,Items.MACE)){
+                        recover(c,"clava indisponivel");return;
+                    }
+                    if(!p.getMainHandItem().is(Items.MACE))return;
+                    // Swap early enough for the game to leave fall-flying before impact.
+                    if(!equip(c,Items.NETHERITE_CHESTPLATE)){
+                        recover(c,"falha ao equipar peitoral");return;
+                    }
+                    strikeTicks=0;phase=5;
+                    message(c,"Peitoral equipado - preparando golpe");
+                    return;
+                }
+                // Recovery is lower priority than preparing an imminent strike.
+                if(vertical<0 && ground(c,p)<Math.max(2.0,-vertical*2.0)){
+                    recover(c,"alvo fora da janela de ataque");return;
                 }
             }
             case 5 -> {
                 aim(c,false);
-                if(!select(c,Items.MACE)||!p.getMainHandItem().is(Items.MACE)){
-                    if(ground(c,p)>Math.max(4,-p.getDeltaMovement().y*4)){message(c,"Tentando equipar clava");return;}
-                    phase=7;message(c,"Recuperando voo: clava indisponivel");return;
+                strikeTicks++;
+                if(!allowed(target)||!target.isAlive()){stop(c,"Alvo indisponivel");return;}
+                if(!p.getMainHandItem().is(Items.MACE)){
+                    select(c,Items.MACE);
                 }
-                if(!p.onGround()&&p.getDeltaMovement().y<0&&c.hitResult instanceof EntityHitResult hit&&hit.getEntity()==target&&p.distanceToSqr(target)<9&&!p.isFallFlying()&&allowed(target)){
-                    c.gameMode.attack(p,target);p.swing(InteractionHand.MAIN_HAND,SwingAnimation.DEFAULT,true);phase=6;wait=1;message(c,"Golpe enviado com clava");
-                }else if(p.onGround()){phase=0;}else{phase=7;}
+                if(!p.getItemBySlot(EquipmentSlot.CHEST).is(Items.NETHERITE_CHESTPLATE)){
+                    equip(c,Items.NETHERITE_CHESTPLATE);
+                }
+                double distance=strikeDistance(p);
+                double vertical=p.getDeltaMovement().y;
+                boolean armed=p.getMainHandItem().is(Items.MACE)
+                    &&p.getItemBySlot(EquipmentSlot.CHEST).is(Items.NETHERITE_CHESTPLATE);
+                // The target is locked and within normal melee reach; the cached hitResult
+                // is not reliable immediately after a programmatic camera rotation.
+                if(armed && !p.onGround() && vertical<0 && !p.isFallFlying()
+                    && distance<=HIT_RANGE && clearStrike(c,p)){
+                    c.gameMode.attack(p,target);
+                    p.swing(InteractionHand.MAIN_HAND,SwingAnimation.DEFAULT,true);
+                    phase=6;wait=1;message(c,"Golpe enviado com clava");return;
+                }
+                if(p.onGround()){message(c,"Pousou antes do golpe");phase=0;wait=2;return;}
+                // Wait through the equipment/flight transition rather than aborting on the next tick.
+                if(strikeTicks<=2)return;
+                if(strikeTicks>=12 || distance>PREP_RANGE+2.0
+                    || (ground(c,p)<Math.max(1.0,-vertical*1.5) && distance>HIT_RANGE)){
+                    recover(c,!armed?"equipamento nao confirmado":p.isFallFlying()?"voo ainda ativo":"janela de golpe perdida");
+                }
             }
             case 6 -> {age=0;phase=p.onGround()?0:7;}
             case 7 -> {
