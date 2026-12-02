@@ -104,7 +104,7 @@ public class BettermaceswapClient implements ClientModInitializer {
         LocalPlayer p=c.player;
         if(p==null||c.gameMode==null||c.level==null){target=null;owner=null;return;}
         if(press&&target!=null){stop(c,"DESLIGADO");return;}
-        if(c.screen!=null){if(target!=null)stop(c,"Menu aberto");return;}
+        if(c.gui.screen()!=null){if(target!=null)stop(c,"Menu aberto");return;}
         if(press){
             if(!(c.hitResult instanceof EntityHitResult hit)||!(hit.getEntity() instanceof Player||hit.getEntity() instanceof Mob)){message(c,"Mire em um jogador ou mob");return;}
             target=hit.getEntity();owner=p;phase=0;age=0;wait=0;message(c,"LIGADO");
