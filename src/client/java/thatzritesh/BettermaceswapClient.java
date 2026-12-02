@@ -14,6 +14,16 @@ import net.minecraft.world.InteractionHand;
 import net.minecraft.world.entity.Entity;
 import net.minecraft.world.entity.EquipmentSlot;
 import net.minecraft.world.entity.Mob;
+import net.minecraft.world.entity.LivingEntity;
+import net.minecraft.world.entity.monster.Monster;
+import net.minecraft.world.entity.animal.Animal;
+import net.minecraft.world.level.ClipContext;
+import net.minecraft.world.phys.Vec3;
+import net.minecraft.world.phys.HitResult;
+import me.shedaniel.clothconfig2.api.ConfigBuilder;
+import java.util.*;
+import java.nio.file.*;
+import net.fabricmc.loader.api.FabricLoader;
 import net.minecraft.world.entity.player.Player;
 import net.minecraft.world.inventory.ContainerInput;
 import net.minecraft.world.item.Items;
@@ -26,7 +36,50 @@ import me.shedaniel.autoconfig.AutoConfig;
 import me.shedaniel.autoconfig.serializer.GsonConfigSerializer;
 
 public class BettermaceswapClient implements ClientModInitializer {
-    private KeyMapping toggle;
+    private KeyMapping toggle, menu;
+    private final Set<String> friends = new TreeSet<>(String.CASE_INSENSITIVE_ORDER);
+    private boolean players=true, monsters=true, animals=false, misc=false;
+    private final Path settings=FabricLoader.getInstance().getConfigDir().resolve("automace-v3.properties");
+    private void loadSettings(){
+        Properties p=new Properties();
+        try(var in=Files.newInputStream(settings)){p.load(in);}catch(java.io.IOException ignored){}
+        players=Boolean.parseBoolean(p.getProperty("players","true"));
+        monsters=Boolean.parseBoolean(p.getProperty("monsters","true"));
+        animals=Boolean.parseBoolean(p.getProperty("animals","false"));
+        misc=Boolean.parseBoolean(p.getProperty("misc","false"));
+        for(String n:p.getProperty("friends", "").split(","))if(!n.isBlank())friends.add(n);
+    }
+    private void saveSettings(){
+        Properties p=new Properties();p.setProperty("players", ""+players);p.setProperty("monsters", ""+monsters);
+        p.setProperty("animals", ""+animals);p.setProperty("misc", ""+misc);p.setProperty("friends",String.join(",",friends));
+        try{Files.createDirectories(settings.getParent());try(var out=Files.newOutputStream(settings)){p.store(out,"AutoMace V4");}}catch(java.io.IOException e){message(Minecraft.getInstance(),"Erro ao salvar configuracao");}
+    }
+    private void openMenu(Minecraft c){
+        var b=ConfigBuilder.create().setParentScreen(c.gui.screen()).setTitle(Component.literal("Auto Elytra Mace V4"));
+        var eb=b.entryBuilder();
+        var f=b.getOrCreateCategory(Component.literal("Amigos"));
+        Set<String> names=new TreeSet<>(String.CASE_INSENSITIVE_ORDER);names.addAll(friends);
+        if(c.getConnection()!=null)for(var info:c.getConnection().getOnlinePlayers())names.add(info.getProfile().name());
+        names.remove(c.player.getName().getString());
+        for(String n:names)f.addEntry(eb.startBooleanToggle(Component.literal(n+" - amigo"),friends.contains(n)).setSaveConsumer(v->{if(v)friends.add(n);else friends.remove(n);}).build());
+        var t=b.getOrCreateCategory(Component.literal("Alvos"));
+        t.addEntry(eb.startBooleanToggle(Component.literal("Jogadores"),players).setSaveConsumer(v->players=v).build());
+        t.addEntry(eb.startBooleanToggle(Component.literal("Monstros"),monsters).setSaveConsumer(v->monsters=v).build());
+        t.addEntry(eb.startBooleanToggle(Component.literal("Animais"),animals).setSaveConsumer(v->animals=v).build());
+        t.addEntry(eb.startBooleanToggle(Component.literal("Misc"),misc).setSaveConsumer(v->misc=v).build());
+        b.setSavingRunnable(this::saveSettings);c.gui.setScreen(b.build());
+    }
+    private boolean allowed(Entity e){
+        if(e instanceof Player)return players&&!friends.contains(e.getName().getString());
+        if(e instanceof Monster)return monsters;
+        if(e instanceof Animal)return animals;
+        return misc&&e instanceof Mob;
+    }
+    private double ground(Minecraft c,LocalPlayer p){
+        Vec3 start=new Vec3(p.getX(),p.getY()+0.1,p.getZ());
+        var hit=c.level.clip(new ClipContext(start,start.add(0,-32,0),ClipContext.Block.COLLIDER,ClipContext.Fluid.NONE,p));
+        return hit.getType()==HitResult.Type.MISS?32:Math.max(0,p.getY()-hit.getLocation().y);
+    }
     private Entity target;
     private LocalPlayer owner;
     private boolean held;
@@ -38,7 +91,7 @@ public class BettermaceswapClient implements ClientModInitializer {
         Entity player = null, mob = null;
         double pd = RANGE*RANGE, md = pd;
         for (Entity e : c.level.entitiesForRendering()) {
-            if(e==p || !e.isAlive() || e.isSpectator()) continue;
+            if(e==p || !e.isAlive() || e.isSpectator() || !allowed(e)) continue;
             double d=p.distanceToSqr(e);
             if(e instanceof Player && d<=pd){player=e;pd=d;}
             else if(e instanceof Mob && d<=md){mob=e;md=d;}
@@ -48,14 +101,22 @@ public class BettermaceswapClient implements ClientModInitializer {
     private boolean heal(Minecraft c, LocalPlayer p) {
         if(healCooldown>0) healCooldown--;
         if(healTicks>0){
-            if(--healTicks==0){c.options.keyUse.setDown(false);useHeld=false;healCooldown=40;phase=0;}
+            if(!p.onGround()){
+                if(!p.isFallFlying() || ground(c,p)<Math.max(5,-p.getDeltaMovement().y*8)){
+                    c.options.keyUse.setDown(false);useHeld=false;healTicks=0;healCooldown=20;phase=7;return false;
+                }
+                rotate(c,p.getYRot(),-10f);
+            }
+            if(--healTicks==0){c.options.keyUse.setDown(false);useHeld=false;healCooldown=40;phase=p.onGround()?0:7;}
             return true;
         }
-        if(p.getHealth()>12 || healCooldown>0 || !p.onGround()) return false;
+        if(p.getHealth()>12 || healCooldown>0 ) return false;
+        if(!p.onGround() && (!p.isFallFlying() || ground(c,p)<Math.max(8,-p.getDeltaMovement().y*40))) return false;
         Item[] foods={Items.ENCHANTED_GOLDEN_APPLE,Items.GOLDEN_APPLE,Items.COOKED_BEEF,Items.COOKED_PORKCHOP,Items.BREAD};
         for(Item food:foods){
             if(food!=Items.GOLDEN_APPLE && food!=Items.ENCHANTED_GOLDEN_APPLE && p.getFoodData().getFoodLevel()>=20) continue;
             if(select(c,food)){
+                if(!p.onGround())rotate(c,p.getYRot(),-10f);
                 c.gameMode.useItem(p,InteractionHand.MAIN_HAND);
                 c.options.keyUse.setDown(true);useHeld=true;healTicks=36;
                 message(c,"Recuperando vida");return true;
@@ -80,6 +141,8 @@ public class BettermaceswapClient implements ClientModInitializer {
         toggle = KeyMappingHelper.registerKeyMapping(new KeyMapping("Auto Elytra Mace - Ligar/Desligar",
             InputConstants.Type.KEYBOARD, 345,
             KeyMapping.Category.register(Identifier.fromNamespaceAndPath("bettermaceswap", "automace"))));
+        loadSettings();
+        menu=KeyMappingHelper.registerKeyMapping(new KeyMapping("Auto Elytra Mace - Menu",InputConstants.Type.KEYBOARD,297,KeyMapping.Category.register(Identifier.fromNamespaceAndPath("bettermaceswap","automace_menu"))));
         ClientTickEvents.END_CLIENT_TICK.register(this::tick);
     }
     private void stop(Minecraft c, String reason) {
@@ -136,6 +199,7 @@ public class BettermaceswapClient implements ClientModInitializer {
         if(jumpHeld){c.options.keyJump.setDown(false);jumpHeld=false;}
         LocalPlayer p=c.player;
         if(p==null||c.gameMode==null||c.level==null){stop(c,"Desconectado");return;}
+        if(menu.consumeClick()){if(target!=null)stop(c,"Menu aberto");openMenu(c);return;}
         if(press&&target!=null){stop(c,"DESLIGADO");return;}
         if(c.gui.screen()!=null){if(target!=null)stop(c,"Menu aberto");return;}
         if(press){
@@ -145,7 +209,7 @@ public class BettermaceswapClient implements ClientModInitializer {
             message(c,"LIGADO: "+target.getName().getString());
         }
         if(target==null)return;
-        if(owner!=p||!p.isAlive()||!target.isAlive()||target.isSpectator()||p.distanceToSqr(target)>3600||p.containerMenu!=p.inventoryMenu){stop(c,"Cancelado: alvo, vida ou inventario");return;}
+        if(owner!=p||!p.isAlive()||!target.isAlive()||!allowed(target)||target.isSpectator()||p.distanceToSqr(target)>3600||p.containerMenu!=p.inventoryMenu){stop(c,"Cancelado: alvo, vida ou inventario");return;}
         if(heal(c,p))return;
         if(rocketCooldown>0)rocketCooldown--;
         if(++age>600){stop(c,"Tempo limite do combo");return;}
@@ -188,21 +252,34 @@ public class BettermaceswapClient implements ClientModInitializer {
                 if(rocketCooldown==0 && p.getDeltaMovement().y<0.1){phase=2;wait=8;}
             }
             case 4 -> {
+                if(!p.onGround() && ground(c,p)<Math.max(4,-p.getDeltaMovement().y*4) && p.distanceToSqr(target)>9){phase=7;return;}
                 aim(c,false);
                 if(p.onGround()){phase=0;return;}
-                if(p.distanceToSqr(target)<25){
-                    if(!equip(c,Items.NETHERITE_CHESTPLATE)){stop(c,"Sem peitoral de netherita");return;}
-                    if(!select(c,Items.MACE)){stop(c,"Sem clava");return;}
+                if(p.distanceToSqr(target)<9 && p.getDeltaMovement().y<0 && c.hitResult instanceof EntityHitResult h && h.getEntity()==target){
+                    if(!select(c,Items.MACE)||!p.getMainHandItem().is(Items.MACE)){message(c,"Tentando equipar clava");return;}
+                    if(!equip(c,Items.NETHERITE_CHESTPLATE)){phase=7;message(c,"Falha ao equipar peitoral");return;}
                     phase=5;
                 }
             }
             case 5 -> {
                 aim(c,false);
-                if(!p.onGround()&&p.getDeltaMovement().y<0&&c.hitResult instanceof EntityHitResult hit&&hit.getEntity()==target&&p.distanceToSqr(target)<16){
-                    c.gameMode.attack(p,target);p.swing(InteractionHand.MAIN_HAND,SwingAnimation.DEFAULT,true);phase=6;wait=2;
-                }else if(p.onGround()){phase=0;}
+                if(!select(c,Items.MACE)||!p.getMainHandItem().is(Items.MACE)){
+                    if(ground(c,p)>Math.max(4,-p.getDeltaMovement().y*4)){message(c,"Tentando equipar clava");return;}
+                    phase=7;message(c,"Recuperando voo: clava indisponivel");return;
+                }
+                if(!p.onGround()&&p.getDeltaMovement().y<0&&c.hitResult instanceof EntityHitResult hit&&hit.getEntity()==target&&p.distanceToSqr(target)<9&&!p.isFallFlying()&&allowed(target)){
+                    c.gameMode.attack(p,target);p.swing(InteractionHand.MAIN_HAND,SwingAnimation.DEFAULT,true);phase=6;wait=1;message(c,"Golpe enviado com clava");
+                }else if(p.onGround()){phase=0;}else{phase=7;}
             }
-            case 6 -> {age=0;phase=0;}
+            case 6 -> {age=0;phase=p.onGround()?0:7;}
+            case 7 -> {
+                if(p.onGround()){phase=0;wait=4;return;}
+                if(!equip(c,Items.ELYTRA)){stop(c,"Sem elytra para recuperar voo");return;}
+                rotate(c,p.getYRot(),-35f);
+                if(!p.isFallFlying()){c.options.keyJump.setDown(true);jumpHeld=true;return;}
+                if(rocketCooldown==0&&select(c,Items.FIREWORK_ROCKET)){c.gameMode.useItem(p,InteractionHand.MAIN_HAND);rocketCooldown=25;}
+                if(p.getDeltaMovement().y>=0){phase=3;}
+            }
         }
     }
 }
