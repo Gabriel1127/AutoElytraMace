@@ -12,6 +12,9 @@ jobs:
       - name: Checkout
         uses: actions/checkout@v4
 
+      - name: Atualizar modo voo manual
+        run: unzip -o AutoElytraMace_26.2_VooManual_Patch.zip
+
       - name: Java 25
         uses: actions/setup-java@v4
         with:
